@@ -65,6 +65,7 @@ PowerMac Emulator 是一个面向 Power Macintosh / PowerPC Mac 的实验性模�
 - **系统**：
   - Mac OS 8.x
   - Mac OS 9.x
+  - Rhapsody DR1（PM8500 + Curio SCSI，`RhapsodyEmulator.exe` 自动修复 NVRAM）
   - Rhapsody DR2（通过 `RhapsodyEmulator.exe` 使用 G3 + IDE 配置）
 - **界面**：
   - Qt 菜单栏、工具栏、状态栏
@@ -80,23 +81,27 @@ PowerMac Emulator 是一个面向 Power Macintosh / PowerPC Mac 的实验性模�
 
 `RhapsodyEmulator.exe` 会自动执行以下配置：
 
-- 机型：Beige G3（`pmg3dt`）
-- CPU：PowerPC 750（G3）
-- 硬盘：VM 设置中选择的硬盘镜像挂到 `Ide0:0`
-- 光驱：VM 设置中选择的 CD 镜像挂到 `Ide1:0`
-- 使用 `rhapsody.log` 作为日志文件
+- **Rhapsody DR2**：机型 Beige G3（`pmg3dt`），CPU PowerPC 750，硬盘挂
+  `Ide0:0`，光驱挂 `Ide1:0`。VM 设置中的“SCSI 硬盘/CD”字段会被重新解释为
+  IDE 设备，DR2 需要 G3 ROM。
+- **Rhapsody DR1**：机型 PM8500（`pm8500`），CPU 604，光盘与硬盘都挂在 Curio
+  SCSI（`/bandit/gc/53c94`）。由于 DR1 的 Loader 只为 `scsi-int`（MESH）写启动
+  变量，模拟器会在每次启动时自动把 `devalias` 和 `boot-device` / `boot-file`
+  改写到 Curio 总线，并强制启用板载 MACE 网卡（否则 Mach 内核会卡在寄存器轮询）。
 
-因此 VM 设置中现有的“SCSI 硬盘/CD”字段会被重新解释为 IDE 设备；
-Rhapsody 专用模式需要 G3 ROM。
+DR1 首次启动若没有 `nvram.bin`，会自动按住 C 从安装光盘引导；进入 Mac OS 后
+按住 **Caps Lock** 重启，即可让 `bootr` 进入 Mach 内核和安装器。
 
 ## 当前不能做到 / 已知问题
 
-- **Mac OS X Server 1.0 / Rhapsody DR1 还不能完整启动**
+- **Rhapsody DR1 的 MESH 光驱路径仍不可用**
+  - MESH（`scsi-int`）上挂光盘会出现 `ignoring xfer_data() in phase 5`，
+    因此 DR1 的 CD 与硬盘请使用 Curio。模拟器已经自动把启动变量改写到 Curio。
+  - DR1 安装器偶尔会提示 Real Time Clock 时间异常，不影响安装，但建议在
+    VM 设置中把时钟设到 1997 年左右。
+- **Mac OS X Server 1.0 还不能完整启动**
   - Server 1.0 需要额外的 BootX 磁盘和 Open Firmware
     `boot-device` / `boot-file` 启动变量；当前前端只支持一个 IDE 硬盘。
-  - Rhapsody DR1 在 PM8500/9500 上黑屏，PM9600 上会卡在 SCSI 初始化；
-    DR1 安装光盘也不支持 G3。
-  - 尚未实现完整的 Open Firmware 启动脚本/`nvramrc` 执行。
 - **G3 MESH/SCSI 不可用**
   - 会出现 `ScsiMesh` 重复设备或 DBDMA `LOAD_QUAD` 错误。
   - G3 请使用 IDE/ATAPI 路径；`RhapsodyEmulator.exe` 已自动映射到 IDE。
@@ -144,7 +149,9 @@ build\bin\platforms\...
 2. 选择或新建 VM 目录，设置机型、CPU、内存、ROM、硬盘和安装光盘。
 3. 普通 Mac OS 8/9 保持 **Rhapsody mode** 未勾选。
 4. Rhapsody DR2 勾选 **Rhapsody mode**，并使用 G3 ROM。
-5. 选择 VM 并点击 **Start**。
+5. Rhapsody DR1 也勾选 **Rhapsody mode**，但机型选 PM8500 + 604，光盘和硬盘都选
+   Curio SCSI，ROM 用 PM8500 的 ROM。
+6. 选择 VM 并点击 **Start**。
 
 也可以直接启动：
 
@@ -161,11 +168,11 @@ ROM、系统盘和 CD 镜像需要用户自行准备，不能随仓库分发。
 
 - 推送到 `main` / 创建 PR：构建 Windows x64 并上传构建产物。
 - 推送 `v*` 标签：构建并创建 GitHub Release，附带
-  `PowerMacEmulator-Windows-x64.zip`。
+  `RhapsodyEmulator-Windows-x64.zip` 和独立的 `nvram.bin`。
 - 也可以手动触发 `workflow_dispatch`（只上传构建产物，不创建 Release）。
 
-发布包包含通用模拟器、Rhapsody 专用模拟器、虚拟机管理器、Qt 运行库、SDL2
-和许可证/说明文件。
+发布包包含通用模拟器、Rhapsody 专用模拟器、虚拟机管理器、Qt 运行库、SDL2、
+`nvram/` 参考 NVRAM 和许可证/说明文件。
 
 ## 许可证
 

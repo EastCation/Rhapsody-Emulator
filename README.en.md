@@ -73,6 +73,7 @@ start. It is optional: without it the first start generates a fresh one.
 - **Systems**:
   - Mac OS 8.x
   - Mac OS 9.x
+  - Rhapsody DR1 (PM8500 + Curio SCSI, with automatic NVRAM repair)
   - Rhapsody DR2 (through `RhapsodyEmulator.exe` with a G3 + IDE profile)
 - **Interface**:
   - Qt menu bar, toolbar, and status bar
@@ -89,24 +90,32 @@ launches the `RhapsodyEmulator.exe` in the same directory.
 
 `RhapsodyEmulator.exe` automatically applies the following configuration:
 
-- Machine: Beige G3 (`pmg3dt`)
-- CPU: PowerPC 750 (G3)
-- Hard disk: the VM's selected disk image attached to `Ide0:0`
-- CD-ROM: the VM's selected CD image attached to `Ide1:0`
-- Log file: `rhapsody.log`
+- **Rhapsody DR2**: machine Beige G3 (`pmg3dt`), CPU PowerPC 750, hard disk on
+  `Ide0:0`, CD-ROM on `Ide1:0`. The VM's SCSI disk/CD fields are reinterpreted
+  as IDE devices, and DR2 requires a G3 ROM.
+- **Rhapsody DR1**: machine PM8500 (`pm8500`), CPU 604, with both the CD and
+  hard disk on Curio SCSI (`/bandit/gc/53c94`). Because the DR1 loader only
+  writes `scsi-int` (MESH) boot variables, the emulator rewrites the `devalias`
+  and `boot-device` / `boot-file` values to the Curio bus on every start. It
+  also forces the onboard MACE Ethernet controller on; otherwise the Mach
+  kernel stalls polling its registers.
 
-Therefore, the existing "SCSI hard disk/CD" fields in VM settings are
-reinterpreted as IDE devices in this mode. Rhapsody mode requires a G3 ROM.
+On the first DR1 start without an `nvram.bin` file, the emulator holds C
+automatically to boot from the installation CD. Once Mac OS is running, hold
+**Caps Lock** and restart so `bootr` enters the Mach kernel and installer.
 
 ## Known issues / limitations
 
-- **Mac OS X Server 1.0 / Rhapsody DR1 still do not boot completely**
+- **Rhapsody DR1 cannot boot from a MESH CD yet**
+  - A CD on MESH (`scsi-int`) still triggers
+    `ignoring xfer_data() in phase 5`, so use Curio for both the DR1 CD and
+    hard disk. The emulator already rewrites the boot variables to Curio.
+  - The DR1 installer may warn about an invalid Real Time Clock date. It does
+    not block installation; setting the VM clock to around 1997 is recommended.
+- **Mac OS X Server 1.0 still does not boot completely**
   - Server 1.0 needs an additional BootX disk and the Open Firmware
     `boot-device` / `boot-file` variables; the frontend currently supports only
     one IDE hard disk.
-  - Rhapsody DR1 shows a black screen on PM8500/9500 and stops during SCSI
-    initialization on PM9600; the DR1 installation CD does not support G3.
-  - Full Open Firmware boot-script / `nvramrc` execution is not implemented.
 - **G3 MESH/SCSI is not usable yet**
   - `ScsiMesh` duplicate-device and DBDMA `LOAD_QUAD` errors can occur.
   - Use the IDE/ATAPI path on G3; `RhapsodyEmulator.exe` already maps devices to
@@ -160,7 +169,9 @@ Release builds use Qt6.
    hard disk, and installation CD.
 3. For normal Mac OS 8/9, leave **Rhapsody mode** disabled.
 4. For Rhapsody DR2, enable **Rhapsody mode** and use a G3 ROM.
-5. Select the VM and click **Start**.
+5. For Rhapsody DR1, also enable **Rhapsody mode**, but select PM8500 + 604,
+   put both the CD and hard disk on Curio SCSI, and use a PM8500 ROM.
+6. Select the VM and click **Start**.
 
 You can also launch directly:
 
@@ -178,12 +189,13 @@ Workflow: `.github/workflows/release.yml`
 
 - Push to `main` / open a PR: build Windows x64 and upload build artifacts.
 - Push a `v*` tag: build and create a GitHub Release with
-  `PowerMacEmulator-Windows-x64.zip`.
+  `RhapsodyEmulator-Windows-x64.zip` and a standalone `nvram.bin`.
 - Manual `workflow_dispatch` is also supported (uploads artifacts only, without
   creating a Release).
 
 The release package contains the general emulator, Rhapsody-specific emulator,
-virtual machine manager, Qt runtime, SDL2, and license/readme files.
+virtual machine manager, Qt runtime, SDL2, the `nvram/` reference NVRAM, and
+license/readme files.
 
 ## License
 
